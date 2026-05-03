@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager
 
 contexts: Dict[Tuple[str, str], dict] = {}
 conversations: Dict[str, list] = {}
+conversation_metadata: Dict[str, dict] = {}
 
 START_TIME = time.time()
 
@@ -57,11 +58,11 @@ async def metadata():
     return {
         "team_name": "Antigravity Vera", 
         "team_members": ["Antigravity AI"], 
-        "model": "gpt-4o",
-        "approach": "Synchronous single-prompt composer with structured JSON output enforcing rubric constraints.",
+        "model": "gemini-2.0-flash",
+        "approach": "Trigger-kind-specific grounding with rubric-enforced prompts. Branches on from_role in /v1/reply. Context passed through from tick to reply.",
         "contact_email": "hello@example.com",
-        "version": "1.0.0", 
-        "submitted_at": datetime.utcnow().isoformat() + "Z"
+        "version": "2.0.0", 
+        "submitted_at": "2026-05-03T11:00:00Z"
     }
 
 @app.post("/v1/context")
@@ -93,7 +94,7 @@ from composer import compose_message, generate_reply
 async def tick(body: TickPayload):
     actions = []
     
-    triggers_to_process = body.available_triggers[:5] 
+    triggers_to_process = body.available_triggers[:20]
 
     for trg_id in triggers_to_process:
         trg_wrapper = contexts.get(("trigger", trg_id))
@@ -134,6 +135,13 @@ async def tick(body: TickPayload):
                 "msg": result.get("body", "")
             })
             
+            conversation_metadata[conversation_id] = {
+                "merchant_id": merchant_id,
+                "customer_id": customer_id,
+                "trigger_id": trg_id,
+                "category_slug": cat_slug
+            }
+            
             actions.append({
                 "conversation_id": conversation_id,
                 "merchant_id": merchant_id,
@@ -161,8 +169,31 @@ async def reply(body: ReplyPayload):
         "msg": body.message
     })
     
+    meta = conversation_metadata.get(body.conversation_id, {})
+    merchant_id = body.merchant_id or meta.get("merchant_id")
+    customer_id = body.customer_id or meta.get("customer_id")
+    trigger_id = meta.get("trigger_id")
+    cat_slug = meta.get("category_slug")
+    
+    if not cat_slug and merchant_id:
+        merch_wrapper = contexts.get(("merchant", merchant_id))
+        if merch_wrapper:
+            cat_slug = merch_wrapper["payload"].get("category_slug")
+            
+    merchant = contexts.get(("merchant", merchant_id))["payload"] if merchant_id and contexts.get(("merchant", merchant_id)) else None
+    customer = contexts.get(("customer", customer_id))["payload"] if customer_id and contexts.get(("customer", customer_id)) else None
+    trigger = contexts.get(("trigger", trigger_id))["payload"] if trigger_id and contexts.get(("trigger", trigger_id)) else None
+    category = contexts.get(("category", cat_slug))["payload"] if cat_slug and contexts.get(("category", cat_slug)) else None
+    
     try:
-        result = generate_reply(history)
+        result = generate_reply(
+            history=history,
+            from_role=body.from_role,
+            merchant=merchant,
+            customer=customer,
+            trigger=trigger,
+            category=category
+        )
         
         if result.get("action") == "send":
             history.append({
