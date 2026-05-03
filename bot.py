@@ -56,11 +56,11 @@ async def healthz():
 @app.get("/v1/metadata")
 async def metadata():
     return {
-        "team_name": "Antigravity Vera", 
-        "team_members": ["Antigravity AI"], 
+        "team_name": "Shivaanshi", 
+        "team_members": ["Shivaanshi"], 
         "model": "gemini-2.0-flash",
         "approach": "Trigger-kind-specific grounding with rubric-enforced prompts. Branches on from_role in /v1/reply. Context passed through from tick to reply.",
-        "contact_email": "hello@example.com",
+        "contact_email": "shivaanshi01@gmail.com",
         "version": "2.0.0", 
         "submitted_at": "2026-05-03T11:00:00Z"
     }

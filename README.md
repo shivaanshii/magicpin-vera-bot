@@ -1,4 +1,4 @@
-# Vera Bot — Shivi (magicpin AI Challenge)
+# Vera Bot — Shivaanshi (magicpin AI Challenge)
 
 ## Approach
 
